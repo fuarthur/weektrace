@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weektrace | Course click forecasts</title>
+  <style>{{STYLE}}</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 28" width="39" height="28" aria-hidden="true">
+        <path d="M2 17L8 11L14 16L20 4L26 13L32 8L38 11" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M2 23H38" stroke="#e3833b" stroke-width="3"/>
+      </svg>
+      Weektrace
+    </div>
+    <nav aria-label="Report">
+      <a href="#method">Method</a>
+      <button id="download">
+        <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        </svg>
+        Export CSV
+      </button>
+    </nav>
+  </header>
+  <main>
+    <noscript>This report needs JavaScript. Open predictions.csv to inspect the forecasts without JavaScript.</noscript>
+    <section class="overview" aria-labelledby="headline">
+      <div>
+        <h1 id="headline">Course click forecasts</h1>
+        <p id="finding"></p>
+        <p class="meta" id="coverage"></p>
+      </div>
+      <table id="scores">
+        <caption class="sr-only">Pooled daily forecast errors. Lower values are better.</caption>
+        <thead><tr><th scope="col">All runs</th><th scope="col">MAE in clicks</th><th scope="col">WAPE</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <div class="controls">
+      <label>Course run <select id="run"></select></label>
+      <label>Compare ridge with
+        <select id="baseline">
+          <option value="repeat">Last week repeated</option>
+          <option value="mean">Last week's mean</option>
+        </select>
+      </label>
+    </div>
+    <div class="workspace">
+      <section class="detail" aria-labelledby="course">
+        <div class="title-row">
+          <h2 id="course"></h2>
+          <label class="period"><span class="sr-only">Holdout period</span><select id="period"></select></label>
+        </div>
+        <p id="verdict" aria-live="polite"></p>
+        <div class="legend" aria-hidden="true">
+          <span>Observed</span><span class="ridge">Ridge</span><span class="base" id="baseline-label"></span>
+        </div>
+        <div id="plot"></div>
+        <label class="scrub">
+          <span class="sr-only">Inspect a course day</span>
+          <input id="cursor" type="range" min="0" step="1" value="0">
+        </label>
+        <output for="cursor" id="readout"></output>
+        <p class="hint" id="hint">Use the slider to inspect a day. Each shaded band spans a forecast week.</p>
+        <details>
+          <summary>Daily values and absolute errors</summary>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Daily forecasts">
+            <table id="values">
+              <thead><tr>
+                <th scope="col">Day</th><th scope="col">Observed</th><th scope="col">Ridge</th>
+                <th scope="col" id="base-heading"></th><th scope="col">Ridge error</th><th scope="col" id="error-heading"></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+      <section class="runs" aria-labelledby="comparison">
+        <h2 id="comparison">Error by course run</h2>
+        <p class="hint">Select a run. Bars show the gap in mean absolute error across all six weeks.</p>
+        <div class="scale"><span id="left-label"></span><span>Ridge closer</span></div>
+        <div id="runs"></div>
+      </section>
+    </div>
+    <section id="method" aria-labelledby="method-title">
+      <div>
+        <h2 id="method-title">How to read this report</h2>
+        <p>Each run is one offering of a course. Weektrace issues seven daily forecasts at once. It refits ridge regression on that run's earlier weeks before each forecast.</p>
+        <p>Repeat copies the previous week day by day. Mean predicts the same daily average for all seven days. Each forecast uses only past clicks.</p>
+      </div>
+      <div>
+        <h3>What the errors mean</h3>
+        <p>Mean absolute error (MAE) is the average distance between a forecast and the daily count. WAPE divides total absolute error by total observed clicks. WAPE can exceed 100% and is undefined when the total is zero.</p>
+        <p id="scope">The main comparison covers the final six complete weeks of each course run. Recorded clicks measure course activity. They cannot establish learning outcomes.</p>
+      </div>
+    </section>
+    <footer id="source">
+      <p>Daily sums derived from the <a href="https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset">Open University Learning Analytics dataset</a>.
+      J. Kuzilek, M. Hlosta and Z. Zdrahal, UCI, 2015.
+      <a href="https://doi.org/10.24432/C5KK69">DOI</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    </footer>
+  </main>
+  <script type="application/json" id="data">{{DATA}}</script>
+  <script>{{SCRIPT}}</script>
+</body>
+</html>
