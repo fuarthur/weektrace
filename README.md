@@ -116,3 +116,7 @@ To use an installed Chrome or Chromium binary instead, set `CHROMIUM_PATH` to it
 ## Data credit
 
 [Jakub Kuzilek, Martin Hlosta and Zdenek Zdrahal, Open University Learning Analytics dataset, UCI Machine Learning Repository, 2015](https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset). [DOI 10.24432/C5KK69](https://doi.org/10.24432/C5KK69). The data and the derived [daily totals](data/daily.csv) use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Weektrace sums clicks within each course run and day, limits days to the course duration, fills missing days with zero and omits student and resource identifiers.
+
+## Publish the demo
+
+Run the **Publish Weektrace demo** workflow on a tested `main` commit. The build publishes only the static files in `dist/` and the link preview image. A push runs the checks without replacing the live site.
