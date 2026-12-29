@@ -1,6 +1,8 @@
 import csv
 import io
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -130,3 +132,74 @@ class CommandLine(unittest.TestCase):
         self.assertFalse((data.parent / "report.html").exists())
         data.write_text("module,presentation,day,clicks\nA,B,1,3\n")
         invoke("forecast", data, success=False)
+
+
+class WebDemo(unittest.TestCase):
+    def test_demo_contains_only_the_bundled_replays_and_unchanged_raw_results(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            site = folder / "site"
+            invoke("demo", "--out", site)
+            first = {file.name: file.read_bytes() for file in site.iterdir()}
+            self.assertEqual(
+                set(first),
+                {"index.html", "report.html", "predictions.csv", "summary.json"},
+            )
+            invoke("demo", "--out", site)
+            self.assertEqual(
+                first, {file.name: file.read_bytes() for file in site.iterdir()}
+            )
+            site_html = first["index.html"].decode()
+            self.assertNotIn("{{", site_html)
+            self.assertIn('href="report.html"', site_html)
+            self.assertIn('href="https://github.com/fuarthur/weektrace"', site_html)
+            self.assertIn(
+                'href="https://creativecommons.org/licenses/by/4.0/"', site_html
+            )
+            self.assertNotRegex(site_html, r"<script\b[^>]*\bsrc=")
+            records = re.search(
+                r'<script type="application/json" id="data">(.+?)</script>', site_html
+            )
+            self.assertIsNotNone(records)
+            actual = json.loads(records[1])
+            expected = {}
+            for window in ("previous", "final"):
+                base = folder / window
+                invoke("backtest", "--window", window, "--out", base)
+                with (base / "predictions.csv").open(encoding="utf-8") as stream:
+                    for row in csv.DictReader(stream):
+                        label = row["module"] + " " + row["presentation"]
+                        expected.setdefault(label, []).append(
+                            {
+                                k: int(row[k])
+                                for k in ("day", "actual", "ridge", "repeat")
+                            }
+                        )
+            self.assertEqual(len(expected), 22)
+            self.assertEqual(actual, expected)
+            for name in ("predictions.csv", "summary.json", "report.html"):
+                self.assertEqual(first[name], (folder / "final" / name).read_bytes())
+
+    def test_demo_does_not_take_a_custom_csv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "site"
+            invoke("demo", "--data", "data/daily.csv", "--out", target, success=False)
+            self.assertFalse(target.exists())
+
+    def test_demo_refuses_a_replaced_sample_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            sample = folder / "data" / "daily.csv"
+            sample.parent.mkdir()
+            sample.write_bytes(Path("data/daily.csv").read_bytes() + b"\n")
+            result = subprocess.run(
+                [sys.executable, "-m", "weektrace", "demo"],
+                cwd=folder,
+                check=False,
+                env={**os.environ, "PYTHONPATH": str(Path.cwd())},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("original bundled", result.stderr)
+            self.assertFalse((folder / "dist").exists())

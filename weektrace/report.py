@@ -68,3 +68,30 @@ def render(rows: list[Prediction], summary: dict) -> str:
         .replace("{{SCRIPT}}", (ASSETS / "report.js").read_text(encoding="utf-8"))
         .replace("{{DATA}}", encoded)
     )
+
+
+def render_lab(rows: list[Prediction]) -> str:
+    history = {}
+    for row in rows:
+        history.setdefault(f"{row.module} {row.presentation}", []).append(
+            {
+                "day": row.day,
+                "actual": row.actual,
+                "ridge": row.ridge,
+                "repeat": row.repeat,
+            }
+        )
+    assets = {
+        "STYLE": "lab.css",
+        "BLEND": "blend.mjs",
+        "SCRIPT": "lab.js",
+    }
+    page = (ASSETS / "lab.html").read_text(encoding="utf-8")
+    for key, filename in assets.items():
+        page = page.replace(
+            "{{" + key + "}}", (ASSETS / filename).read_text(encoding="utf-8")
+        )
+    data = json.dumps(history, separators=(",", ":"), allow_nan=False).replace(
+        "<", "\\u003c"
+    )
+    return page.replace("{{DATA}}", data)

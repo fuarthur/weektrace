@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from .data import load_daily, prepare, write_daily
 from .forecast import WINDOWS, backtest, forecast
-from .report import csv_text, render, summarize
+from .report import DAILY_SHA256, csv_text, render, render_lab, summarize
 
 
 def save(path: Path, text: str) -> None:
@@ -36,18 +36,24 @@ def run(args: argparse.Namespace) -> None:
         return
 
     source = args.data.read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    if args.command == "demo" and digest != DAILY_SHA256:
+        raise ValueError("The demo requires the original bundled data/daily.csv.")
     runs = load_daily(io.StringIO(source.decode("utf-8-sig")))
     if args.command == "forecast":
         sys.stdout.write(csv_text(forecast(runs)))
         return
 
     rows = backtest(runs, window=args.window)
-    summary = summarize(rows, hashlib.sha256(source).hexdigest(), args.window)
+    summary = summarize(rows, digest, args.window)
     artifacts = {
         "predictions.csv": csv_text(rows),
         "summary.json": json.dumps(summary, indent=2, allow_nan=False) + "\n",
         "report.html": render(rows, summary),
     }
+    if args.command == "demo":
+        earlier = backtest(runs, window="previous")
+        artifacts["index.html"] = render_lab(earlier + rows)
     if any((args.out / name).resolve() == args.data.resolve() for name in artifacts):
         raise ValueError("Choose an output directory that does not replace the input.")
     for name, data in artifacts.items():
@@ -61,7 +67,8 @@ def run(args: argparse.Namespace) -> None:
         wape = values["wape"]
         percentage = f"{wape:.2%}" if wape is not None else "undefined"
         print(f"{name:7}  MAE {values['mae']:,.2f} clicks  WAPE {percentage}")
-    print(f"Open {args.out / 'report.html'}")
+    entry = "index.html" if args.command == "demo" else "report.html"
+    print(f"Open {args.out / entry}")
 
 
 def main() -> None:
@@ -82,6 +89,11 @@ def main() -> None:
     replay.add_argument("--window", choices=WINDOWS, default="final")
     replay.add_argument("--out", type=Path)
 
+    demo = commands.add_parser(
+        "demo", help="Build the interactive lab with the bundled example."
+    )
+    demo.add_argument("--out", type=Path, default=Path("dist"))
+    demo.set_defaults(data=Path("data/daily.csv"), window="final")
     predict = commands.add_parser(
         "forecast", help="Print next week's predictions as CSV."
     )

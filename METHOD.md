@@ -66,3 +66,23 @@ Mean absolute error (MAE) pools absolute prediction errors across course days an
 The final week had only 68,635 recorded clicks across all runs, down from 399,984 in the preceding week. Ridge predicted 569,425. Its final-week WAPE exceeded 700%. The report opens on the run with the largest MAE disadvantage for ridge against repeat. You can inspect the daily values behind that miss.
 
 High-volume courses can contribute large errors to pooled MAE. Course runs share modules, adjacent days are correlated and all observations come from one university. The results describe these historical windows. They cannot establish the accuracy of a deployment, individual engagement, learning gains or infrastructure load.
+
+## Mixing forecasts in the lab
+
+The [interactive lab](https://fuarthur.github.io/weektrace/) combines the saved ridge and weekly repeat forecasts. For a ridge share of `p` percent, calculate `(p × ridge + (100 − p) × repeat) / 100` and round to the nearest whole click, with halves rounded up.
+
+- **Set a mix** uses one share for all runs and weeks. Changing the slider after seeing the outcomes is an exploratory comparison.
+- **Use past weeks** chooses a share separately for every run and cutoff. For each of the 21 shares from 0% to 100% in steps of 5 percentage points, score the rounded forecasts on the preceding 28 days. Use the share with the smallest sum of absolute errors for all seven days of the next week. Break ties in favor of the smaller ridge share.
+
+The first choice uses the last four weeks of the preceding backtest. Each weekly step drops the oldest week and adds the most recently completed week. The forecasts scored in that history were each made at their own cutoff. The current week's observed clicks first enter the next decision.
+
+| Strategy | MAE over 924 days | Final week MAE (154 observations) | Runs beating repeat |
+| --- | ---: | ---: | ---: |
+| Repeat | 3,688.72 | 2,166.69 | 0 |
+| Fixed 50% ridge | 3,490.05 | 2,706.81 | 17 |
+| Fixed 100% ridge | 3,357.03 | 3,263.90 | 16 |
+| Use past weeks | 3,607.72 | 3,343.32 | 17 |
+
+A win means lower MAE across one run's 42 days. A small win counts just as much as a large one. The rolling mix wins on one more run than ridge but makes larger errors overall. For FFF 2013B it chooses 0% ridge in week 5 and 100% in week 6, just when repeating the previous week's low counts would have worked better.
+
+The sensitivity check removes one run from both pooled scores. It leaves the forecasts, export and full-sample results unchanged. These experiments were added after inspecting the primary results and use the same test days. A new evaluation would need fresh observations.
