@@ -211,10 +211,10 @@ footer { padding-block: 20px 36px; font-size: 14px }
 }
 @media (max-width: 600px) {
   .frame { width: calc(100% - 32px) }
-  .header-row { min-height: 60px }
-  .brand { font-size: 21px; gap: 4px }
+  .header-row { min-height: 60px; flex-wrap: wrap; row-gap: 0 }
+  .brand { min-height: 40px; font-size: 21px; gap: 4px }
   .brand svg { width: 28px }
-  nav { gap: 13px; font-size: 14px }
+  nav { flex-grow: 1; justify-content: space-between; gap: 13px; font-size: 14px }
   nav svg { display: none }
   .intro { margin: 22px 0 18px; gap: 12px }
   h1 { font-size: clamp(26px, 7.6vw, 36px) }
