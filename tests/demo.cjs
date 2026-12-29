@@ -46,8 +46,16 @@ async function checkAccess(page) {
     return violations.map(v => [v.id, v.nodes.map(n => n.target)]);
   });
   assert.deepEqual(violations, []);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-  assert.equal(overflow, false);
+  const overflow = await page.evaluate(() => {
+    const width = document.documentElement.scrollWidth;
+    if (width <= innerWidth) return null;
+    const outside = [...document.querySelectorAll("body *")]
+      .filter(node => node.getBoundingClientRect().right > innerWidth)
+      .slice(0, 8)
+      .map(node => [node.tagName, node.id || node.textContent.trim().slice(0, 36), node.getBoundingClientRect().right]);
+    return {viewport: innerWidth, width, outside};
+  });
+  assert.equal(overflow, null);
 }
 
 async function verify(browser, url, width) {
@@ -81,6 +89,11 @@ async function verify(browser, url, width) {
   assert.match(await text("sensitivity"), /2,779.52.+3,343.96/);
   assert.equal(await page.locator("#grid button").count(), 22);
   await checkAccess(page);
+  if (width === 320) {
+    const largerType = await page.addStyleTag({content: "header { font-size-adjust: .7 }"});
+    await checkAccess(page);
+    await largerType.evaluate(node => node.remove());
+  }
 
   await share.press("Home");
   assert.equal(await text("forecast"), "1,261");
