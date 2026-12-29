@@ -8,3 +8,4 @@ build/
 !data/daily.csv
 node_modules/
 .ruff_cache/
+dist/

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weektrace | Course forecasting lab</title>
+  <meta name="description" content="Mix two forecasts for daily clicks on Open University courses. Replay the final six weeks, inspect errors and download the results.">
+  <meta name="theme-color" content="#edf3f8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23152d49'/%3E%3Cpath d='M4 25L11 15L16 20L24 8L30 19L36 13' fill='none' stroke='%2384ebda' stroke-width='3'/%3E%3Cpath d='M4 31H36' stroke='%23ffc17c' stroke-width='3'/%3E%3C/svg%3E">
+  <style>{{STYLE}}</style>
+</head>
+<body>
+  <header>
+    <div class="frame header-row">
+      <div class="brand">
+        <svg width="38" height="28" viewBox="0 0 40 28" aria-hidden="true">
+          <path d="M2 20L9 10L15 16L24 3L31 15L38 8" fill="none" stroke="#1a51b8" stroke-width="3"/>
+          <path d="M2 25H38" stroke="#dc7138" stroke-width="3"/>
+        </svg>
+        Weektrace
+      </div>
+      <nav aria-label="Lab">
+        <a href="#method">Method</a>
+        <a href="report.html">Report</a>
+        <a href="https://github.com/fuarthur/weektrace">GitHub<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12L13 3M5 3H13V11" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <noscript>Enable JavaScript to mix forecasts, or <a href="predictions.csv">download the original forecasts</a>.</noscript>
+    <div class="intro">
+      <div>
+        <h1>Can you beat last week?</h1>
+        <p>Blend ridge regression with last week's clicks. Replay the final six full weeks of a course.</p>
+      </div>
+      <div class="actions">
+        <button id="reset">
+          <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M4 4V9H9M4 9A6.6 6.6 0 1 1 5 14" fill="none" stroke="currentColor" stroke-width="1.9"/>
+          </svg>Reset
+        </button>
+        <button id="export">
+          <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 2V13M5 8L10 13L15 8M3 14V17H17V14" fill="none" stroke="currentColor" stroke-width="1.9"/>
+          </svg>Export CSV
+        </button>
+        <span class="sr-only" id="status" role="status"></span>
+      </div>
+    </div>
+    <div class="lab" id="lab">
+      <section class="mix" aria-labelledby="mix-title">
+        <h2 id="mix-title">Forecast mix</h2>
+        <fieldset>
+          <legend class="sr-only">How to choose a forecast mix</legend>
+          <label><input name="policy" type="radio" id="manual" checked><span>Set a mix</span></label>
+          <label><input name="policy" type="radio" id="rolling"><span>Use past weeks</span></label>
+        </fieldset>
+        <div id="fixed">
+          <div class="row">
+            <label for="share">Ridge share</label><output for="share" id="percent">100%</output>
+          </div>
+          <input type="range" id="share" value="100" min="0" max="100" step="5">
+          <div class="row presets" role="group" aria-label="Forecast presets">
+            <button data-share="0">Repeat</button>
+            <button data-share="50">Half each</button>
+            <button data-share="100">Ridge</button>
+          </div>
+          <p>Slide left to repeat last week. Slide right to give the model more weight.</p>
+        </div>
+        <div id="automatic" hidden>
+          <div class="row">
+            <span id="auto-label"></span><strong id="auto-share"></strong>
+          </div>
+          <div id="weights" role="group" aria-label="Inspect a week's ridge share"></div>
+          <p><span id="history-note"></span></p>
+        </div>
+      </section>
+      <section class="trace" aria-labelledby="trace-title">
+        <h2 id="trace-title" class="sr-only">Daily course clicks</h2>
+        <div class="pickers">
+          <label><span>Course run</span><select id="run"></select></label>
+          <label><span>Period</span><select id="period"><option value="0">All six weeks</option></select></label>
+        </div>
+        <div class="readout">
+          <div>Course day<strong id="day"></strong></div>
+          <div class="actual">Actual<strong id="actual"></strong></div>
+          <div class="forecast">Forecast<strong id="forecast"></strong></div>
+        </div>
+        <div id="graph" aria-hidden="true"></div>
+        <label class="scrub">
+          <span class="sr-only">Inspect a course day</span>
+          <input type="range" id="cursor" min="0" step="1" value="0">
+        </label>
+        <div class="annotation">
+          <span id="miss"></span>
+          <button id="jump">Largest miss</button>
+        </div>
+      </section>
+      <section class="score" aria-labelledby="score-title">
+        <h2 id="score-title">Average miss per day</h2>
+        <p class="context" id="context"></p>
+        <div class="row"><span>Your forecast</span><strong id="your-score"></strong></div>
+        <div class="track"><div id="your-bar"></div></div>
+        <div class="row"><span>Repeat</span><strong id="repeat-score"></strong></div>
+        <div class="track"><div id="repeat-bar"></div></div>
+        <p id="result" aria-live="polite"></p>
+      </section>
+    </div>
+    <details class="daily">
+      <summary id="daily-title">Inspect the daily values</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Daily forecast values">
+        <table id="values">
+          <caption class="sr-only">Forecasts for the selected course and period. Errors are absolute differences in clicks.</caption>
+          <thead><tr>
+            <th scope="col">Day</th><th scope="col">Actual</th><th scope="col">Ridge</th>
+            <th scope="col">Repeat</th><th scope="col">Ridge share</th>
+            <th scope="col">Forecast</th><th scope="col">Forecast error</th><th scope="col">Repeat error</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+    <section class="study" aria-labelledby="study-title">
+      <div>
+        <h2 id="study-title">Across 22 course runs</h2>
+        <p id="wins"></p>
+        <table class="overall">
+          <caption>Mean absolute error in daily clicks</caption>
+          <thead><tr><th scope="col">Period</th><th scope="col">Your forecast</th><th scope="col">Repeat</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Six weeks</th><td id="total"></td><td id="total-base"></td></tr>
+            <tr><th scope="row">Week 6</th><td id="last"></td><td id="last-base"></td></tr>
+          </tbody>
+        </table>
+        <p id="last-result"></p>
+        <h3>Can one run change the result?</h3>
+        <label for="omit">Leave one run out of this calculation</label>
+        <select id="omit"></select>
+        <p id="sensitivity" aria-live="polite"></p>
+      </div>
+      <div class="map">
+        <h3>Which weeks went better?</h3>
+        <p>Select a run to inspect its chart. Compare each week's error with repeat.</p>
+        <div class="key" aria-hidden="true">
+          <span><b class="win">↓</b> Lower</span>
+          <span><b class="loss">↑</b> Higher</span>
+          <span><b class="tie">=</b> Same</span>
+        </div>
+        <div id="grid"></div>
+      </div>
+    </section>
+    <section id="method" aria-labelledby="method-title">
+      <div>
+        <h2 id="method-title">How it works</h2>
+        <p>Each run is one offering of an Open University course. The model and the repeat rule predict the next seven days at once. Both use only data available before those days.</p>
+        <p>Repeat copies the previous week. Ridge regression uses four weeks of recent clicks and the day's position in the week. Python refits it at each cutoff. Your browser mixes these saved forecasts.</p>
+        <a href="https://github.com/fuarthur/weektrace/blob/main/METHOD.md">Read the evaluation protocol</a>
+      </div>
+      <div>
+        <h3>How to read the scores</h3>
+        <p>We average the absolute difference between each daily forecast and the actual clicks. A smaller miss is better. The full study covers 924 days across 132 weekly forecasts. Week 6 covers 154 days.</p>
+        <p><b>Use past weeks</b> tests 21 ridge shares on the preceding 28 days in each run and uses the one with the lowest error. Ties use less ridge. Adjacent forecasts share much of the same history.</p>
+        <p>These mixes are exploratory. Trying them on known results cannot establish future accuracy. Clicks measure activity and tell us little about learning.</p>
+      </div>
+    </section>
+    <footer>
+      <p>Export CSV includes your current mix for all 22 runs and six weeks. The course, period and leave-one-out selections only change the view.</p>
+      <p>Daily clicks summed by course and day, with missing days counted as zero. Derived from the
+        <a href="https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset">Open University Learning Analytics dataset</a>
+        by J. Kuzilek, M. Hlosta and Z. Zdrahal, UCI, 2015.
+        <a href="https://doi.org/10.24432/C5KK69">DOI</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      </p>
+    </footer>
+  </main>
+  <script type="application/json" id="data">{{DATA}}</script>
+  <script type="module">
+    {{BLEND}}
+    {{SCRIPT}}
+  </script>
+</body>
+</html>

@@ -2,7 +2,8 @@
   "name": "weektrace-report-tests",
   "private": true,
   "scripts": {
-    "test": "node tests/browser.cjs"
+    "test": "node tests/browser.cjs",
+    "test:demo": "node --test tests/blend.test.cjs && node tests/demo.cjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

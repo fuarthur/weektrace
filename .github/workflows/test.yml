@@ -17,10 +17,13 @@ jobs:
       - run: 'python -m pip install --only-binary=:all: -r requirements.txt'
       - run: python -m unittest discover -s tests -v
       - run: python -m weektrace backtest
+      - run: python -m weektrace demo
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
       - run: |
-          chrome=$(command -v google-chrome)
-          CHROMIUM_PATH="$chrome" npm test
+          CHROMIUM_PATH="$(command -v google-chrome)"
+          export CHROMIUM_PATH
+          npm test
+          npm run test:demo
